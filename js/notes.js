@@ -19,6 +19,8 @@ const OPINIONS = [
   ["scores", 2, "meh|bad|mediocre|poor|worse|low quality|bland"],
 ].map(([kind, score, words]) => [kind, score, new RegExp(`\\b(?:${words})\\b`, "g")]);
 
+// Marks a cost opinion as a guess rather than something seen.
+const GUESS = /\b(?:probably|maybe|perhaps|might|likely|(?:i|my) guess|guessing|not sure(?: if| whether)?|i assume|i imagine|i bet|should be)\b/g;
 const NEGATED = { scores: { 5: 3, 4: 2, 3: 2, 2: 3, 1: 3 }, costs: { 1: 3, 2: 3, 3: 2 } };
 const NEGATION = /(?:\bnot|n't|\bnever|\bno)(?: \w+){0,2} $/;
 const TRIP = /(?:\bnot|n't|\bno)\b[^.;!?\n]*?(?:\b(?:special|separate|extra|another) trip\b|\bworth (?:a|the) (?:trip|drive)\b|\b(?:just|only) for (?:this|that|it|these|them)\b)[^.;!?\n,]*/g;
@@ -55,7 +57,8 @@ function opinionsIn(clause) {
   return found;
 }
 
-/** -> {scores: {storeId: 1-5}, costs: {storeId: 1-3}, any_store: true | false | null} */
+/** -> {scores: {storeId: 1-5}, costs: {storeId: 1-3}, guesses: {storeId: true}, any_store: true | false | null}
+ *  guesses marks the costs that are only a guess. */
 export function parseNote(text, stores) {
   text = tidy(text);
   let any_store = null;
@@ -70,7 +73,7 @@ export function parseNote(text, stores) {
   }
 
   const idOf = storeNames(stores);
-  if (!idOf.size) return { scores: {}, costs: {}, any_store };
+  if (!idOf.size) return { scores: {}, costs: {}, guesses: {}, any_store };
   const names = [...idOf.keys()].sort((a, b) => b.length - a.length).map(escapeRe).join("|");
   // Not \b at the ends: a name can end in punctuation.
   const storeRe = new RegExp(`(?<!\\w)(${names})(?:'s)?(?!\\w)`, "g");
@@ -78,10 +81,24 @@ export function parseNote(text, stores) {
   text = text.replace(new RegExp(`\\b(?:than|over|instead of|as)(?: the)? (?:${names})(?!\\w)`, "g"), " ");
 
   const found = { scores: {}, costs: {} };
-  let current = [], waiting = false;
+  const guesses = {};
+  let current = [], waiting = false, guessNext = false;
   for (const clause of text.split(CLAUSE)) {
     const mentioned = [...clause.matchAll(storeRe)].map((m) => idOf.get(m[1]));
-    const opinions = opinionsIn(clause.replace(storeRe, " "));
+    const plain = clause.replace(storeRe, " ");
+    const rest = plain.replace(GUESS, " ");
+    const opinions = opinionsIn(rest);
+    let guess = rest !== plain;
+    if (guess && !mentioned.length && !opinions.length) {
+      // "Expensive, I guess" looks back; "I guess, ..." looks ahead.
+      for (const id of current) if (found.costs[id]) guesses[id] = true;
+      guessNext = !current.length;
+      continue;
+    }
+    if (opinions.length) {
+      guess ||= guessNext;
+      guessNext = false;
+    }
     if (mentioned.length) {
       // "A and B are good": A is still waiting for its opinion.
       current = waiting ? [...current, ...mentioned] : mentioned;
@@ -90,10 +107,13 @@ export function parseNote(text, stores) {
       waiting = false;
     }
     for (const id of current) {
-      for (const [kind, score] of opinions) (found[kind][id] ??= []).push(score);
+      for (const [kind, score] of opinions) {
+        (found[kind][id] ??= []).push(score);
+        if (guess && kind === "costs") guesses[id] = true;
+      }
     }
   }
   const average = (byStore) => Object.fromEntries(Object.entries(byStore).map(
     ([id, v]) => [id, Math.floor(v.reduce((a, b) => a + b, 0) / v.length + 0.5)]));
-  return { scores: average(found.scores), costs: average(found.costs), any_store };
+  return { scores: average(found.scores), costs: average(found.costs), guesses, any_store };
 }

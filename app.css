@@ -75,6 +75,10 @@ form.inline { margin: 1rem 0 0; }
 .scales { display: flex; flex-wrap: wrap; gap: .5rem .9rem; margin: .4rem 0 .5rem; }
 .rated { display: flex; align-items: center; gap: .5rem; }
 .word { min-width: 5.4rem; } /* room for the longest word, so nothing shifts */
+.scales { align-items: start; }
+.costs { display: grid; gap: .1rem; }
+.costs .check { min-height: 2.2rem; }
+.seg.guess button[aria-pressed=true] { background: var(--soft); color: var(--accent); border: 1px dashed var(--accent); }
 .entry { display: flex; align-items: center; gap: .4rem; }
 .entry .p { width: 6rem; }
 .entry .n { width: 4.5rem; }

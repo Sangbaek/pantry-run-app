@@ -7,6 +7,8 @@ import { rate, rateLabel, UNITS } from "./units.js";
 
 export const COST_WORDS = { 1: "cheap", 2: "fair", 3: "expensive" };
 export const SCORE_WORDS = { 1: "avoid", 2: "meh", 3: "manageable", 4: "good", 5: "best" };
+/** "seems cheap", or "probably cheap" for a guess. */
+export const costText = (cost, guess) => `${guess ? "probably" : "seems"} ${COST_WORDS[cost]}`;
 const URGENCY = ["None", "Low", "Soon", "Now"];
 
 const isDone = (item) => Object.keys(item.prices).length > 0 ||
@@ -72,13 +74,15 @@ export function cardPage(id) {
 function card(id) {
   const item = structuredClone(state.data.items[id]); // as it was when the card opened
   const stores = storeList();
-  const manual = { scores: {}, costs: {}, open: new Set(), any: null, urgency: item.urgency };
-  let read = { scores: {}, costs: {}, any_store: null };
+  const manual = { scores: {}, costs: {}, guesses: {}, open: new Set(), any: null, urgency: item.urgency };
+  let read = { scores: {}, costs: {}, guesses: {}, any_store: null };
   let noteTimer = null;
 
   // Your taps win over the note, and the note wins over what was saved.
   const scoreOf = (sid) => (manual.scores[sid] !== undefined ? manual.scores[sid] : read.scores[sid] ?? item.links[sid]?.score ?? null);
   const costOf = (sid) => (manual.costs[sid] !== undefined ? manual.costs[sid] : read.costs[sid] ?? item.links[sid]?.cost ?? null);
+  const guessOf = (sid) => costOf(sid) !== null && (manual.guesses[sid]
+    ?? (read.costs[sid] ? !!read.guesses[sid] : !!item.links[sid]?.cost_guess));
   const anyStore = () => manual.any ?? read.any_store ?? !!item.any_store;
   const isSelected = (sid) => manual.open.has(sid) || scoreOf(sid) !== null || costOf(sid) !== null;
 
@@ -119,14 +123,16 @@ function card(id) {
           manual.open.add(s.id); // clearing the last opinion shouldn't close the row
           manual.costs[s.id] = costOf(s.id) === n ? null : n;
         }))),
+      guess: h("input", { type: "checkbox", "aria-label": `${s.name}: the cost is just a guess`, onInput: (e) => { manual.guesses[s.id] = e.target.checked; } }),
       price: h("input", { class: "p", type: "number", inputmode: "decimal", min: "0", step: "0.01", placeholder: "price", "aria-label": `${s.name}: price in dollars`, value: last?.price }),
       size: h("input", { class: "n", type: "number", inputmode: "decimal", min: "0.001", step: "any", "aria-label": `${s.name}: amount`, value: last?.size ?? 1 }),
       unit: unitSelect({ "aria-label": `${s.name}: unit`, value: last?.unit || item.default_unit || other || "lb" }),
       rate: h("small", { class: "muted rate" }),
     };
+    r.guessLabel = h("label", { class: "check" }, r.guess, " Just a guess");
     r.el = h("div", { class: "store-row", onInput: render },
       h("b", {}, s.name),
-      h("div", { class: "scales" }, h("div", { class: "rated" }, r.quality, r.word), r.cost),
+      h("div", { class: "scales" }, h("div", { class: "rated" }, r.quality, r.word), h("div", { class: "costs" }, r.cost, r.guessLabel)),
       h("div", { class: "entry" }, "$", r.price, " for ", r.size, r.unit), r.rate);
     return r;
   }
@@ -158,6 +164,10 @@ function card(id) {
       if (!on) continue;
       press(r.quality, (scoreOf(s.id) ?? 0) - 1);
       press(r.cost, (costOf(s.id) ?? 0) - 1);
+      r.cost.classList.toggle("guess", guessOf(s.id));
+      r.guess.checked = guessOf(s.id);
+      // With an exact price there is nothing to guess.
+      r.guessLabel.hidden = costOf(s.id) === null || (typed(r) !== null && !guessOf(s.id));
       r.word.textContent = SCORE_WORDS[scoreOf(s.id)] || "";
       r.rate.textContent = describePrice(r, open);
     }
@@ -169,7 +179,7 @@ function card(id) {
     read = parseNote(note.value, stores);
     const parts = stores.filter((s) => read.scores[s.id] || read.costs[s.id]).map((s) => {
       const score = read.scores[s.id], cost = read.costs[s.id];
-      return `${s.name} ${[score && `${score} (${SCORE_WORDS[score]})`, cost && `seems ${COST_WORDS[cost]}`].filter(Boolean).join(", ")}`;
+      return `${s.name} ${[score && `${score} (${SCORE_WORDS[score]})`, cost && costText(cost, read.guesses[s.id])].filter(Boolean).join(", ")}`;
     });
     if (read.any_store !== null) parts.push(read.any_store ? "not worth a special trip" : "worth a trip");
     readout.textContent = parts.length ? `Read as: ${parts.join(" · ")}`
@@ -194,6 +204,7 @@ function card(id) {
       const link = {};
       if (scoreOf(s.id) !== (item.links[s.id]?.score ?? null)) link.score = scoreOf(s.id);
       if (costOf(s.id) !== (item.links[s.id]?.cost ?? null)) link.cost = costOf(s.id);
+      if (guessOf(s.id) !== !!item.links[s.id]?.cost_guess) link.cost_guess = guessOf(s.id);
       if (Object.keys(link).length) setLink(live, s.id, { carries: true, ...link });
       const p = isSelected(s.id) ? typed(rows[s.id]) : null, last = rows[s.id].last;
       if (p && !(last && p.price === last.price && p.size === last.size && p.unit === last.unit)) setPrice(live, s.id, p);

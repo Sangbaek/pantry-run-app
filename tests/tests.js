@@ -18,7 +18,7 @@ const B = { id: "b", name: "Farm Stand", kind: "in_person", aliases: "farm" };
 const C = { id: "c", name: "Shop!", kind: "online", free_delivery_min: 35 };
 const item = (name, more = {}) => ({ name, urgency: 1, want_now: true, links: {}, prices: {}, ...more });
 
-for (const [text, scores, costs, any] of [
+for (const [text, scores, costs, any, guesses = {}] of [
   ["Hmm... farm one is good, but corner is manageable. not worth bringing me to farm just for this", { b: 4, a: 3 }, {}, true],
   ["Farm Stand is good but pricey. CS is manageable.", { b: 4, a: 3 }, { b: 3 }, null],
   ["Corner and farm are good", { a: 4, b: 4 }, {}, null],
@@ -31,9 +31,15 @@ for (const [text, scores, costs, any] of [
   ["Avoid corner. I wouldn't make a special trip", { a: 1 }, {}, true],
   ["not worth buying at corner", { a: 1 }, {}, null],
   ["farm is worth the trip", { b: 5 }, {}, false],
+  ["corner is probably cheap, farm is expensive", {}, { a: 1, b: 3 }, null, { a: true }],
+  ["I guess farm is pricey", {}, { b: 3 }, null, { b: true }],
+  ["Farm is good but expensive, I guess", { b: 4 }, { b: 3 }, null, { b: true }],
+  ["I guess, corner is fairly priced. Farm is cheap", {}, { a: 2, b: 1 }, null, { a: true }],
+  ["not sure if corner is cheap", {}, { a: 1 }, null, { a: true }],
+  ["farm is probably good", { b: 4 }, {}, null],
   ["need two cans for the stew", {}, {}, null],
   ["", {}, {}, null],
-]) test(`note: ${text || "(empty)"}`, () => same(parseNote(text, [A, B, C]), { scores, costs, any_store: any }));
+]) test(`note: ${text || "(empty)"}`, () => same(parseNote(text, [A, B, C]), { scores, costs, guesses, any_store: any }));
 
 test("units convert within a family only", () => {
   same(rateLabel({ price: 4, size: 24, unit: "oz" }), "$2.67/lb");
@@ -59,6 +65,23 @@ test("plan: packages use the impression instead", () => {
   setLink(it, "a", { cost: 3 });
   setLink(it, "b", { cost: 1 });
   same(skips(it), { a: "Seems expensive here; Farm Stand seems cheap" });
+});
+test("plan: a guess never skips a store, but is worth checking", () => {
+  const it = item("Nuts");
+  setLink(it, "a", { carries: true, cost: 3, cost_guess: true });
+  setLink(it, "b", { carries: true, cost: 1 });
+  same(skips(it), {});
+  const plan = () => Object.fromEntries(buildPlan([it], [A, B]).plans.map((p) => [p.store.id, p]));
+  same([plan().a.check.length, plan().b.check.length, plan().a.buy[0].guess], [1, 0, true]);
+  setLink(it, "a", { cost_guess: false });
+  same(it.links.a, { carries: true, cost: 3 });
+  same(skips(it), { a: "Seems expensive here; Farm Stand seems cheap" });
+  setLink(it, "b", { cost_guess: true });
+  same(skips(it), {});
+  addPrice(it, "b", { price: 4, size: 1, unit: "bag" });
+  same(plan().b.check.length, 0); // seen now
+  setLink(it, "b", { cost: null });
+  same(it.links.b, { carries: true });
 });
 test("plan: quality ranks stores unless it's not worth a trip", () => {
   const it = item("Tomatoes");

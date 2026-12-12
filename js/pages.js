@@ -1,5 +1,5 @@
 // Every page except the item card. Each function returns a fresh element.
-import { COST_WORDS, SCORE_WORDS, unitSelect } from "./card.js";
+import { COST_WORDS, costText, SCORE_WORDS, unitSelect } from "./card.js";
 import { addPrice, addStore, latestPrice, patch, setLink, today } from "./model.js";
 import { buildPlan } from "./planner.js";
 import { connect, disconnect, itemEntries, restore, save, serialize, startEmpty, state, storeList, sync, unsynced } from "./state.js";
@@ -104,17 +104,21 @@ export function itemPage(id) {
   const storeRow = (s) => {
     const l = item.links[s.id] || {}, p = latestPrice(item, s.id);
     const update = (fields) => { setLink(live(), s.id, fields); save(); toast("Saved"); redraw(); };
-    const choose = (key, words) => h("select", {
-      "aria-label": `${s.name}: ${key === "score" ? "quality" : "cost"}`, value: l[key] ?? "",
-      onChange: (e) => update({ carries: true, [key]: e.target.value ? Number(e.target.value) : null }),
-    }, options([["", "—"], ...Object.entries(words).map(([n, w]) => [n, key === "score" ? `${n} ${w}` : w])]));
+    const quality = h("select", {
+      "aria-label": `${s.name}: quality`, value: l.score ?? "",
+      onChange: (e) => update({ carries: true, score: Number(e.target.value) || null }),
+    }, options([["", "—"], ...Object.entries(SCORE_WORDS).map(([n, w]) => [n, `${n} ${w}`])]));
+    const cost = h("select", { // "3?" is a guess
+      "aria-label": `${s.name}: cost`, value: l.cost ? `${l.cost}${l.cost_guess ? "?" : ""}` : "",
+      onChange: (e) => update({ carries: true, cost: parseInt(e.target.value, 10) || null, cost_guess: e.target.value.endsWith("?") }),
+    }, options([["", "—"], ...Object.entries(COST_WORDS), ...Object.keys(COST_WORDS).map((n) => [`${n}?`, costText(n, true)])]));
     return h("tr", {},
       h("td", {}, s.name),
       h("td", {}, h("select", {
         "aria-label": `${s.name}: sold here`, value: l.carries === true ? "yes" : l.carries === false ? "no" : "",
         onChange: (e) => update({ carries: { yes: true, no: false }[e.target.value] ?? null }),
       }, options([["", "?"], ["yes", "Yes"], ["no", "No"]]))),
-      h("td", {}, choose("score", SCORE_WORDS)), h("td", {}, choose("cost", COST_WORDS)),
+      h("td", {}, quality), h("td", {}, cost),
       h("td", {}, p ? [priceLabel(p), " ", h("small", { class: "muted" }, p.date)] : "—"),
       h("td", {}, h("input", { "aria-label": `${s.name}: note`, value: l.note, onChange: (e) => update({ note: e.target.value.trim() }) })));
   };
@@ -189,13 +193,15 @@ export function planPage() {
     p.deliveryGap === null ? null : h("p", {}, p.deliveryGap > 0 ? `$${p.deliveryGap.toFixed(2)} short of free delivery` : "Free delivery"),
     p.urgentMissed.length ? h("p", { class: "warn" }, `Urgent, but not here: ${p.urgentMissed.map((it) => it.name).join(", ")}`) : null,
     h("ul", {}, p.buy.map((b) => h("li", {}, h("span", {}, link(b.item), " ", h("small", { class: "muted" },
-      [b.price ? priceLabel(b.price) : b.cost ? `seems ${COST_WORDS[b.cost]}` : "", b.score ? `${b.score}★` : ""].filter(Boolean).join(" · "))),
+      [b.price ? priceLabel(b.price) : b.cost ? costText(b.cost, b.guess) : "", b.score ? `${b.score}★` : ""].filter(Boolean).join(" · "))),
     h("button", { type: "button", class: "link", "aria-label": `Bought ${b.item.name}`, onClick: () => {
       patch(b.item, { want_now: false });
       save();
       redraw();
     } }, "✓ Bought")))),
     more("Skip here", p.skip.map((s) => h("li", {}, h("span", {}, link(s.item), h("span", { class: "muted" }, ` — ${s.reason}`)))), true),
+    more("Worth checking here", p.check.map((it) => h("li", {}, h("span", {}, link(it),
+      h("span", { class: "muted" }, ` — you guessed ${COST_WORDS[it.links[p.store.id].cost]}`))))),
     more("Not sold here", p.missing.map((it) => h("li", {}, link(it)))),
     more("Not sure", p.unknown.map((it) => h("li", {}, link(it)))));
 

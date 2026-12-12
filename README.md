@@ -6,6 +6,10 @@ quality and price at each store, and get a trip plan. All sample stores are made
 It's a plain website with no build step, no server and no tracking. It works offline,
 and you can add it to a phone's Home Screen.
 
+For each store you can record an exact price, how the price seems (cheap, fair, expensive),
+or the same marked **Just a guess**. Exact prices and things you've seen can steer the trip
+plan; guesses only show up as "probably cheap" and in a list of things worth checking.
+
 ## Your data
 
 The app and the data live apart:
