@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://api.github.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Plan which store to go to: one item at a time, with prices and quality per store.">
+  <title>Pantry Run</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="stylesheet" href="app.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <span class="brand">Pantry Run</span>
+    <nav aria-label="Pages">
+      <a href="#/">Cards</a>
+      <a href="#/table">Table</a>
+      <a href="#/plan">Trip plan</a>
+      <a href="#/stores">Stores</a>
+      <a href="#/sync">Data</a>
+    </nav>
+    <button type="button" id="sync">Connect</button>
+  </header>
+  <p id="sample" hidden>This is sample data with made-up stores. <a href="#/sync">Connect your own data or start empty</a></p>
+  <main></main>
+  <div id="toast" role="status" hidden></div>
+  <noscript>Pantry Run needs JavaScript.</noscript>
+</body>
+</html>

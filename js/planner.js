@@ -1,0 +1,79 @@
+// Trip planning: for the current list, which single store is best?
+//
+// Each store's share of the list is split into:
+//   buy      carried here, and nothing meaningfully cheaper elsewhere
+//   skip     scored 1 (avoid), at least `threshold` cheaper elsewhere, or (when the
+//            prices can't be compared) it only seems expensive here
+//   missing  not sold here
+//   unknown  not recorded yet
+//
+// Stores are ranked by points = (urgency + 1) x your 1-5 quality score, where
+// unscored counts as 3. For items not worth a special trip, scores above 3 earn
+// nothing extra, so a great version at one store can't pull the whole trip there.
+// Ties go to the fewest missing prices, then to the lowest estimated cost.
+import { latestPrice } from "./model.js";
+import { rate } from "./units.js";
+
+const NEUTRAL = 3;
+
+function points(item, score) {
+  const s = score || NEUTRAL;
+  return (item.urgency + 1) * (item.any_store ? Math.min(s, NEUTRAL) : s);
+}
+
+/** Why to buy this somewhere else, or null. Real prices decide when units convert. */
+function cheaperElsewhere(item, store, carriers, threshold) {
+  const here = rate(latestPrice(item, store.id));
+  const costHere = item.links[store.id]?.cost;
+  let best = null, seems = null;
+  for (const other of carriers) {
+    if (other.id === store.id) continue;
+    const there = rate(latestPrice(item, other.id));
+    if (here && there && here.family === there.family) {
+      if (there.value < here.value && there.value <= here.value * (1 - threshold) &&
+          (!best || there.value < best.value)) best = { name: other.name, value: there.value };
+      continue;
+    }
+    const cost = item.links[other.id]?.cost;
+    if (costHere === 3 && cost && cost < 3 && (!seems || cost < seems.cost)) seems = { name: other.name, cost };
+  }
+  if (best) return `${Math.round((1 - best.value / here.value) * 100)}% cheaper at ${best.name}`;
+  if (seems) return `Seems expensive here; ${seems.name} seems ${seems.cost === 1 ? "cheap" : "fair"}`;
+  return null;
+}
+
+/** `items` and `stores` are arrays; only active stores should be passed in. */
+export function buildPlan(items, stores, threshold = 0.15) {
+  const list = items.filter((it) => it.want_now)
+    .sort((a, b) => b.urgency - a.urgency || a.name.localeCompare(b.name));
+  const carriersOf = new Map(list.map((it) => [it, stores.filter((s) => {
+    const l = it.links[s.id];
+    return l?.carries === true && l.score !== 1;
+  })]));
+  const total = list.reduce((n, it) => n + it.urgency + 1, 0) || 1;
+
+  const plans = stores.map((store) => {
+    const p = { store, buy: [], skip: [], missing: [], unknown: [] };
+    for (const item of list) {
+      const link = item.links[store.id];
+      if (link?.carries === false) p.missing.push(item);
+      else if (!link?.carries) p.unknown.push(item);
+      else if (link.score === 1) p.skip.push({ item, reason: link.note || "You scored it 1 (avoid)" });
+      else {
+        const reason = item.any_store ? null : cheaperElsewhere(item, store, carriersOf.get(item), threshold);
+        if (reason) p.skip.push({ item, reason });
+        else p.buy.push({ item, price: latestPrice(item, store.id), score: link.score, cost: link.cost });
+      }
+    }
+    p.total = p.buy.reduce((n, b) => n + (b.price?.price ?? 0), 0);
+    p.unpriced = p.buy.filter((b) => !b.price).length;
+    p.points = p.buy.reduce((n, b) => n + points(b.item, b.score), 0);
+    p.coverage = p.buy.reduce((n, b) => n + b.item.urgency + 1, 0) / total;
+    p.urgentMissed = list.filter((it) => it.urgency === 3 && !p.buy.some((b) => b.item === it));
+    p.deliveryGap = store.kind !== "in_person" && store.free_delivery_min
+      ? Math.max(0, store.free_delivery_min - p.total) : null;
+    return p;
+  });
+  plans.sort((a, b) => b.points - a.points || a.unpriced - b.unpriced || a.total - b.total);
+  return { list, plans, carriersOf };
+}
