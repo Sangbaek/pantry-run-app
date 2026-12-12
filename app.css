@@ -44,9 +44,11 @@ button.link { background: none; font-weight: 400; color: var(--accent); padding:
 button.link.danger { color: var(--no); }
 button:disabled { opacity: .4; cursor: default; }
 .narrow { width: 5.5rem; }
+input[type=file] { max-width: 100%; }
 input[type=checkbox] { accent-color: var(--accent); }
 .check { display: inline-flex; align-items: center; gap: .35rem; }
 .toolbar, .inline { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin-bottom: .8rem; }
+.inline > * { max-width: 100%; }
 form.inline { margin: 1rem 0 0; }
 
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 1rem 1.1rem; margin: 0 0 1rem; }
