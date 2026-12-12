@@ -73,9 +73,12 @@ form.inline { margin: 1rem 0 0; }
 .seg.cost button { text-transform: capitalize; }
 .store-row { padding: .9rem 0; border-bottom: 1px solid var(--line); }
 .scales { display: flex; flex-wrap: wrap; gap: .5rem .9rem; margin: .4rem 0 .5rem; }
+.rated { display: flex; align-items: center; gap: .5rem; }
+.word { min-width: 5.4rem; } /* room for the longest word, so nothing shifts */
 .entry { display: flex; align-items: center; gap: .4rem; }
 .entry .p { width: 6rem; }
 .entry .n { width: 4.5rem; }
+.entry select { min-width: 0; }
 .rate { display: block; margin-top: .4rem; }
 .rate:empty { display: none; }
 .pair { display: flex; flex-wrap: wrap; gap: 0 2rem; }

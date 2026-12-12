@@ -111,7 +111,7 @@ function card(id) {
     const other = Object.values(item.prices).find((p) => p.unit)?.unit;
     const r = {
       last,
-      word: h("small", { class: "muted" }),
+      word: h("small", { class: "muted word" }),
       quality: h("div", { class: "seg", role: "group", "aria-label": `${s.name}: quality` },
         [1, 2, 3, 4, 5].map((n) => button(n, () => { manual.scores[s.id] = n; }, `${s.name}: ${n}, ${SCORE_WORDS[n]}`))),
       cost: h("div", { class: "seg cost", role: "group", "aria-label": `${s.name}: how the price seems` },
@@ -125,8 +125,8 @@ function card(id) {
       rate: h("small", { class: "muted rate" }),
     };
     r.el = h("div", { class: "store-row", onInput: render },
-      h("div", {}, h("b", {}, s.name), " ", r.word),
-      h("div", { class: "scales" }, r.quality, r.cost),
+      h("b", {}, s.name),
+      h("div", { class: "scales" }, h("div", { class: "rated" }, r.quality, r.word), r.cost),
       h("div", { class: "entry" }, "$", r.price, " for ", r.size, r.unit), r.rate);
     return r;
   }
