@@ -1,5 +1,6 @@
 // Every page except the item card. Each function returns a fresh element.
 import { COST_WORDS, costText, goToCard, SCORE_WORDS, unitSelect } from "./card.js";
+import { cheer } from "./cheer.js";
 import { addItem, addPrice, addStore, latestPrice, patch, setLink, today } from "./model.js";
 import { buildPlan } from "./planner.js";
 import { connect, disconnect, itemEntries, restore, save, serialize, startEmpty, state, storeList, sync, unsynced } from "./state.js";
@@ -40,7 +41,7 @@ export function newPage() {
     if (!value || named(value.toLowerCase())) return;
     const id = addItem(state.data, value, { category: category.value.trim(), want_now: want.checked });
     save();
-    toast(`Created ${value}`);
+    cheer(create, value, { cards: 1 });
     goToCard(id);
   } },
   h("h1", {}, "New card"),
@@ -193,6 +194,7 @@ export function itemPage(id) {
         if (!store.value || !valid(price, size, date)) return;
         addPrice(live(), store.value, { price: Number(price.value), size: Number(size.value), unit: priceUnit.value, date: date.value, on_sale: sale.checked });
         save();
+        cheer(e.submitter ?? e.target, live().name, { prices: 1 });
         redraw();
       } }, field("Store", store), field("Price ($)", price), field("Amount", size), field("Unit", priceUnit), field("Date", date),
       h("label", { class: "check" }, sale, " On sale"), h("div", { class: "wide" }, h("button", {}, "Add price"))),

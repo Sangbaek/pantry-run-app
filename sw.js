@@ -1,10 +1,10 @@
 // Keeps a copy of the app on the device so it opens with no signal.
 // Change VERSION with every release; that is what makes devices fetch the new files.
-const VERSION = "4";
+const VERSION = "5";
 const PREFIX = "pantry-run-app-"; // other sites on the same github.io address share this storage
 const FILES = [
   "./", "app.css", "icon.svg", "icon-180.png", "manifest.webmanifest",
-  ...["app", "card", "merge", "model", "notes", "pages", "planner", "sample", "state", "ui", "units"].map((n) => `js/${n}.js`),
+  ...["app", "card", "cheer", "merge", "model", "notes", "pages", "planner", "sample", "state", "ui", "units"].map((n) => `js/${n}.js`),
 ];
 
 self.addEventListener("install", (e) => {

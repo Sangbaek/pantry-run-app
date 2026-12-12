@@ -1,3 +1,4 @@
+import { describe, milestone } from "../js/cheer.js";
 import { equal, merge } from "../js/merge.js";
 import { addPrice, checkData, emptyData, latestPrice, setLink, setPrice } from "../js/model.js";
 import { parseNote } from "../js/notes.js";
@@ -133,6 +134,17 @@ test("merge: additions on both sides are kept", () => {
   mine.items.p = { name: "P" };
   theirs.items.q = { name: "Q" };
   same(Object.keys(merge(base, mine, theirs).items).sort(), ["p", "q", "x", "y"]);
+});
+
+test("cheer: describes what was added", () => {
+  same(describe({ prices: 2, ratings: 1, costs: 0, notes: 1 }), "2 prices, 1 quality rating and 1 note");
+  same(describe({ prices: 1 }), "1 price");
+});
+test("cheer: milestones only when one is passed", () => {
+  same(milestone(0, 1, 106), "Your first item is filled in. Great start!");
+  same(milestone(9, 10, 106), "10 items filled in. You're on a roll!");
+  same([milestone(10, 10, 106), milestone(10, 11, 106), milestone(11, 10, 106)], [null, null, null]);
+  same(milestone(105, 106, 106), "All 106 items filled in. Amazing work!");
 });
 
 test("data files are checked", () => {

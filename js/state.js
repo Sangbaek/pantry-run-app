@@ -9,6 +9,7 @@ const API = "https://api.github.com";
 
 // data: the groceries. base: data as of the last sync. sample: still showing made-up data.
 // sync: { repo, token, device, at } once connected.
+// added: { date, count } of details added today; only for encouragement, never synced.
 function load() {
   const saved = localStorage.getItem(KEY);
   if (saved) return JSON.parse(saved);

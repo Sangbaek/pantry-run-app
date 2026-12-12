@@ -44,4 +44,5 @@ release, or devices will keep using their saved copy.
 | `js/planner.js` | trip plan |
 | `js/notes.js` | reads scores from a note, with plain rules |
 | `js/units.js` | unit conversion |
+| `js/cheer.js` | the thank-you when you add information |
 | `js/card.js`, `js/pages.js` | pages |

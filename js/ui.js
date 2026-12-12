@@ -22,7 +22,7 @@ export function toast(message, isError = false) {
   el.className = isError ? "error" : "";
   el.hidden = false;
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => { el.hidden = true; }, isError ? 6000 : 2500);
+  toast.timer = setTimeout(() => { el.hidden = true; }, isError ? 6000 : 3000);
 }
 
 /** Options for a select: [[value, label], ...] */

@@ -1,4 +1,5 @@
 // First page: one item at a time.
+import { addedToday, cheer, milestone } from "./cheer.js";
 import { addItem, latestPrice, patch, setLink, setPrice } from "./model.js";
 import { parseNote } from "./notes.js";
 import { itemEntries, save, state, storeList } from "./state.js";
@@ -13,6 +14,8 @@ const URGENCY = ["None", "Low", "Soon", "Now"];
 
 const isDone = (item) => Object.keys(item.prices).length > 0 ||
   Object.values(item.links).some((l) => l.score || l.cost);
+
+const doneCount = () => itemEntries().filter(([, it]) => isDone(it)).length;
 
 export function unitSelect(props) {
   const groups = {};
@@ -67,7 +70,10 @@ export function cardPage(id) {
     return page;
   }
   const all = itemEntries();
-  page.append(card(id), h("p", { class: "muted center" }, `${all.filter(([, it]) => isDone(it)).length} of ${all.length} items filled in`));
+  const done = doneCount(), added = addedToday();
+  page.append(card(id), h("div", { class: "progress" },
+    h("progress", { max: all.length, value: done, "aria-label": "Items filled in" }),
+    h("p", { class: "muted center" }, `${done} of ${all.length} items filled in${added ? ` · ${added} detail${added === 1 ? "" : "s"} added today` : ""}`)));
   return page;
 }
 
@@ -199,18 +205,26 @@ function card(id) {
     const now = { urgency: manual.urgency, want_now: want.checked, any_store: anyStore(), notes: note.value.trim() };
     const was = { urgency: item.urgency, want_now: !!item.want_now, any_store: !!item.any_store, notes: item.notes || "" };
     const fields = Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== was[k]));
+    const doneBefore = doneCount();
+    const facts = { prices: 0, ratings: 0, costs: 0, notes: fields.notes ? 1 : 0 }; // only what's new, not what's cleared
     if (Object.keys(fields).length) patch(live, fields);
     for (const s of stores) {
       const link = {};
       if (scoreOf(s.id) !== (item.links[s.id]?.score ?? null)) link.score = scoreOf(s.id);
       if (costOf(s.id) !== (item.links[s.id]?.cost ?? null)) link.cost = costOf(s.id);
       if (guessOf(s.id) !== !!item.links[s.id]?.cost_guess) link.cost_guess = guessOf(s.id);
+      if (link.score) facts.ratings++;
+      if (link.cost || (costOf(s.id) && link.cost_guess === false)) facts.costs++; // confirming a guess counts too
       if (Object.keys(link).length) setLink(live, s.id, { carries: true, ...link });
       const p = isSelected(s.id) ? typed(rows[s.id]) : null, last = rows[s.id].last;
-      if (p && !(last && p.price === last.price && p.size === last.size && p.unit === last.unit)) setPrice(live, s.id, p);
+      if (p && !(last && p.price === last.price && p.size === last.size && p.unit === last.unit)) {
+        setPrice(live, s.id, p);
+        facts.prices++;
+      }
     }
     save();
-    toast(`Saved ${live.name}`);
+    const reached = milestone(doneBefore, doneCount(), itemEntries().length);
+    if (!cheer(e.submitter ?? e.target, live.name, facts, reached)) toast(`Saved ${live.name}`);
     leave(nextId(id));
   }
 
