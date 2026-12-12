@@ -1,10 +1,10 @@
 // Start-up: pages by address, the sync button, and offline support.
 import { cardPage } from "./card.js";
-import { itemPage, planPage, storesPage, syncNow, syncPage, tablePage } from "./pages.js";
+import { itemPage, newPage, planPage, storesPage, syncNow, syncPage, tablePage } from "./pages.js";
 import { onChange, state, unsynced } from "./state.js";
 import { toast } from "./ui.js";
 
-const PAGES = { "": cardPage, card: cardPage, table: tablePage, item: itemPage, plan: planPage, stores: storesPage, sync: syncPage };
+const PAGES = { "": cardPage, card: cardPage, new: newPage, table: tablePage, item: itemPage, plan: planPage, stores: storesPage, sync: syncPage };
 const main = document.querySelector("main");
 const syncButton = document.getElementById("sync");
 let shown = null;

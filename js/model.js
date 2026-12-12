@@ -45,10 +45,10 @@ export function patch(record, fields) {
   record.updated_at = new Date().toISOString();
 }
 
-export function addItem(data, name) {
+export function addItem(data, name, fields = {}) {
   const id = newId();
   data.items[id] = { name, urgency: 1, want_now: true, links: {}, prices: {} };
-  patch(data.items[id], {});
+  patch(data.items[id], fields);
   return id;
 }
 

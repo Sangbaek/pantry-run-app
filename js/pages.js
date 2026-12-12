@@ -1,6 +1,6 @@
 // Every page except the item card. Each function returns a fresh element.
-import { COST_WORDS, costText, SCORE_WORDS, unitSelect } from "./card.js";
-import { addPrice, addStore, latestPrice, patch, setLink, today } from "./model.js";
+import { COST_WORDS, costText, goToCard, SCORE_WORDS, unitSelect } from "./card.js";
+import { addItem, addPrice, addStore, latestPrice, patch, setLink, today } from "./model.js";
 import { buildPlan } from "./planner.js";
 import { connect, disconnect, itemEntries, restore, save, serialize, startEmpty, state, storeList, sync, unsynced } from "./state.js";
 import { h, numberOrNull, options, toast, valid } from "./ui.js";
@@ -9,6 +9,46 @@ import { priceLabel, rateLabel } from "./units.js";
 const cardLink = (id, name) => h("a", { href: `#/card/${encodeURIComponent(id)}` }, name);
 const field = (label, input, cls) => h("label", { class: cls }, label, input);
 const redraw = () => window.dispatchEvent(new HashChangeEvent("hashchange"));
+
+const categoryList = (id) => h("datalist", { id },
+  [...new Set(itemEntries().map(([, it]) => it.category).filter(Boolean))].sort().map((c) => h("option", { value: c })));
+
+// ---------- New card ----------
+
+export function newPage() {
+  const entries = itemEntries();
+  const named = (q) => entries.find(([, it]) => it.name.toLowerCase() === q);
+  const name = h("input", { id: "new-name", autocomplete: "off", required: true, onInput: look });
+  const category = h("input", { id: "new-category", list: "new-cats", autocomplete: "off", placeholder: "Optional" });
+  const want = h("input", { type: "checkbox", checked: true });
+  const similar = h("p", { class: "similar muted", "aria-live": "polite" });
+  const create = h("button", {}, "Create card");
+
+  // Point out cards you may already have, so you don't end up with two.
+  function look() {
+    const q = name.value.trim().toLowerCase();
+    const same = named(q);
+    const near = same ? [same] : q.length < 2 ? [] : entries.filter(([, it]) => it.name.toLowerCase().includes(q)).slice(0, 5);
+    similar.replaceChildren(...(near.length ? [same ? "You already have this card: " : "You already have: ",
+      ...near.flatMap(([id, it], i) => [i ? ", " : "", cardLink(id, it.name)])] : []));
+    create.disabled = !!same;
+  }
+
+  return h("div", { class: "one" }, h("form", { class: "card item-card new-card", onSubmit: (e) => {
+    e.preventDefault();
+    const value = name.value.trim();
+    if (!value || named(value.toLowerCase())) return;
+    const id = addItem(state.data, value, { category: category.value.trim(), want_now: want.checked });
+    save();
+    toast(`Created ${value}`);
+    goToCard(id);
+  } },
+  h("h1", {}, "New card"),
+  h("label", { class: "q", for: "new-name" }, "What is it?"), name, similar,
+  h("label", { class: "q", for: "new-category" }, "Category"), category, categoryList("new-cats"),
+  h("label", { class: "check" }, want, " On my list"),
+  create, h("p", { class: "muted" }, "Next, you'll add stores, quality and prices.")));
+}
 
 // ---------- Table ----------
 
@@ -95,7 +135,6 @@ export function itemPage(id) {
       name.value = live().name;
     } else set({ name: value });
   } });
-  const categories = [...new Set(itemEntries().map(([, it]) => it.category).filter(Boolean))].sort();
   const unit = unitSelect({ onChange: () => set({ default_unit: unit.value }) });
   unit.prepend(h("option", { value: "" }, "—"));
   unit.value = item.default_unit ?? "";
@@ -136,7 +175,7 @@ export function itemPage(id) {
     h("section", { class: "card fields" },
       field("Name", name, "wide"),
       field("Category", h("input", { list: "cats", value: item.category, onChange: (e) => set({ category: e.target.value.trim() }) })),
-      h("datalist", { id: "cats" }, categories.map((c) => h("option", { value: c }))),
+      categoryList("cats"),
       field("Usual unit", unit), field("Shelf life (days)", shelf),
       field("Notes", h("textarea", { rows: 2, value: item.notes, onChange: (e) => set({ notes: e.target.value.trim() }) }), "wide"),
       h("div", { class: "wide" }, h("button", { type: "button", class: "danger", onClick: () => {
