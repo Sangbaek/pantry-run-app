@@ -108,6 +108,7 @@ function card(id) {
       } else {
         manual.open.add(s.id);
         manual.scores[s.id] = 3;
+        rowList.prepend(rows[s.id].el); // the store you just picked goes on top, so there is no scrolling
       }
     });
     const carries = item.links[s.id]?.carries;
@@ -246,6 +247,7 @@ function card(id) {
     URGENCY.map((word, n) => button(word, () => { manual.urgency = n; })));
   const chips = Object.fromEntries(stores.map((s) => [s.id, makeChip(s)]));
   const rows = Object.fromEntries(stores.map((s) => [s.id, makeRow(s)]));
+  const rowList = h("div", {}, Object.values(rows).map((r) => r.el));
   render();
 
   return h("form", { class: "card item-card", novalidate: true, onSubmit: submit },
@@ -256,7 +258,7 @@ function card(id) {
     h("div", { class: "q", id: "q-stores" }, "Which stores are good for this?"),
     h("div", { class: "chips", role: "group", "aria-labelledby": "q-stores" }, Object.values(chips)),
     stores.length ? null : h("p", {}, h("a", { href: "#/stores" }, "Add your stores first")),
-    Object.values(rows).map((r) => r.el),
+    rowList,
     h("div", { class: "pair" },
       h("div", {}, h("div", { class: "q", id: "q-urgency" }, "Urgency"), urgency),
       h("label", { class: "check trip" }, any, " Not worth a special trip")),
