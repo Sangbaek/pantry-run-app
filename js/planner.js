@@ -2,7 +2,7 @@
 //
 // Each store's share of the list is split into:
 //   buy      carried here, and nothing meaningfully cheaper elsewhere
-//   skip     scored 1 (avoid), at least `threshold` cheaper elsewhere, or (when the
+//   skip     scored 1 (avoid), worth a special trip to another store, at least `threshold` cheaper elsewhere, or (when the
 //            prices can't be compared) it only seems expensive here
 //   missing  not sold here
 //   unknown  not recorded yet
@@ -10,18 +10,15 @@
 // the guesses worth checking there, for every item and not only the ones on the list.
 //
 // Stores are ranked by points = (urgency + 1) x your 1-5 quality score, where
-// unscored counts as 3. For items not worth a special trip, scores above 3 earn
-// nothing extra, so a great version at one store can't pull the whole trip there.
+// unscored counts as 3. An item worth a special trip counts only at that store,
+// whatever it costs there, which pulls the plan towards it.
 // Ties go to the fewest missing prices, then to the lowest estimated cost.
 import { latestPrice } from "./model.js";
 import { rate } from "./units.js";
 
 const NEUTRAL = 3;
 
-function points(item, score) {
-  const s = score || NEUTRAL;
-  return (item.urgency + 1) * (item.any_store ? Math.min(s, NEUTRAL) : s);
-}
+const points = (item, score) => (item.urgency + 1) * (score || NEUTRAL);
 
 /** How the price seems there, if you've actually seen it. */
 const seenCost = (link) => (link?.cost_guess ? null : link?.cost);
@@ -61,13 +58,15 @@ export function buildPlan(items, stores, threshold = 0.15) {
     const p = { store, buy: [], skip: [], missing: [], unknown: [] };
     for (const item of list) {
       const link = item.links[store.id];
+      const trip = carriersOf.get(item).find((s) => s.id === item.trip_store);
       if (link?.carries === false) p.missing.push(item);
       else if (!link?.carries) p.unknown.push(item);
       else if (link.score === 1) p.skip.push({ item, reason: link.note || "You scored it 1 (avoid)" });
       else {
-        const reason = item.any_store ? null : cheaperElsewhere(item, store, carriersOf.get(item), threshold);
+        const reason = trip ? (trip === store ? null : `Worth a special trip to ${trip.name}`)
+          : cheaperElsewhere(item, store, carriersOf.get(item), threshold);
         if (reason) p.skip.push({ item, reason });
-        else p.buy.push({ item, price: latestPrice(item, store.id), score: link.score, cost: link.cost, guess: !!link.cost_guess });
+        else p.buy.push({ item, price: latestPrice(item, store.id), score: link.score, cost: link.cost, guess: !!link.cost_guess, trip: !!trip });
       }
     }
     p.check = items.filter((it) => it.links[store.id]?.cost && it.links[store.id].cost_guess && !latestPrice(it, store.id))

@@ -7,7 +7,7 @@ import { toast } from "./ui.js";
 const PRAISE = ["Nice!", "Good eye!", "Well spotted!", "That helps!", "Great detail!", "Smart shopping!", "Future you says thanks!"];
 const FOOD = ["🍎", "🥕", "🍅", "🥬", "🍋", "🍞", "🧀", "🥚", "🍇", "🥦", "🍊", "🍄"];
 const MILESTONES = [1, 10, 25, 50, 75, 100, 150, 200, 300, 400, 500];
-const WORDS = { prices: ["price", "prices"], ratings: ["quality rating", "quality ratings"], costs: ["cost rating", "cost ratings"], notes: ["note", "notes"], cards: ["new card", "new cards"] };
+const WORDS = { prices: ["price", "prices"], ratings: ["quality rating", "quality ratings"], costs: ["cost rating", "cost ratings"], trips: ["special trip", "special trips"], notes: ["note", "notes"], cards: ["new card", "new cards"] };
 
 /** { prices: 2, notes: 1 } -> "2 prices and 1 note" */
 export function describe(facts) {

@@ -3,7 +3,7 @@ import { addedToday, cheer, milestone } from "./cheer.js";
 import { addItem, latestPrice, patch, setLink, setPrice } from "./model.js";
 import { parseNote } from "./notes.js";
 import { itemEntries, save, state, storeList } from "./state.js";
-import { h, toast, valid } from "./ui.js";
+import { h, options, toast, valid } from "./ui.js";
 import { rate, rateLabel, UNITS } from "./units.js";
 
 export const COST_WORDS = { 1: "cheap", 2: "fair", 3: "expensive" };
@@ -80,8 +80,8 @@ export function cardPage(id) {
 function card(id) {
   const item = structuredClone(state.data.items[id]); // as it was when the card opened
   const stores = storeList();
-  const manual = { scores: {}, costs: {}, guesses: {}, open: new Set(), any: null, urgency: item.urgency };
-  let read = { scores: {}, costs: {}, guesses: {}, any_store: null };
+  const manual = { scores: {}, costs: {}, guesses: {}, open: new Set(item.trip_store ? [item.trip_store] : []), trip: undefined, urgency: item.urgency };
+  let read = { scores: {}, costs: {}, guesses: {}, trip: null };
   let noteTimer = null;
 
   // Your taps win over the note, and the note wins over what was saved.
@@ -89,8 +89,12 @@ function card(id) {
   const costOf = (sid) => (manual.costs[sid] !== undefined ? manual.costs[sid] : read.costs[sid] ?? item.links[sid]?.cost ?? null);
   const guessOf = (sid) => costOf(sid) !== null && (manual.guesses[sid]
     ?? (read.costs[sid] ? !!read.guesses[sid] : !!item.links[sid]?.cost_guess));
-  const anyStore = () => manual.any ?? read.any_store ?? !!item.any_store;
   const isSelected = (sid) => manual.open.has(sid) || scoreOf(sid) !== null || costOf(sid) !== null;
+  /** The store worth a special trip, or null. Taking a store off the card takes this away too. */
+  const tripOf = () => {
+    const sid = manual.trip !== undefined ? manual.trip : read.trip ?? item.trip_store;
+    return sid && isSelected(sid) ? sid : null;
+  };
 
   const button = (text, act, label) => {
     const props = { type: "button", "aria-pressed": false, onClick: () => { act(); render(); } };
@@ -161,7 +165,6 @@ function card(id) {
   }
 
   function render() {
-    any.checked = anyStore();
     press(urgency, manual.urgency);
     const open = stores.filter((s) => isSelected(s.id));
     for (const s of stores) {
@@ -178,6 +181,9 @@ function card(id) {
       r.word.textContent = SCORE_WORDS[scoreOf(s.id)] || "";
       r.rate.textContent = describePrice(r, open);
     }
+    trip.replaceChildren(...options([["", "None"], ...open.map((s) => [s.id, s.name])]));
+    trip.value = tripOf() ?? "";
+    trip.disabled = !open.length;
   }
 
   function readNote() {
@@ -188,7 +194,10 @@ function card(id) {
       const score = read.scores[s.id], cost = read.costs[s.id];
       return `${s.name} ${[score && `${score} (${SCORE_WORDS[score]})`, cost && costText(cost, read.guesses[s.id])].filter(Boolean).join(", ")}`;
     });
-    if (read.any_store !== null) parts.push(read.any_store ? "not worth a special trip" : "worth a trip");
+    if (read.trip !== null) {
+      const s = stores.find((x) => x.id === read.trip);
+      parts.push(s ? `special trip to ${s.name}` : "no special trip");
+    }
     readout.textContent = parts.length ? `Read as: ${parts.join(" · ")}`
       : note.value.trim() ? "No store and opinion found. This will be kept as a plain note." : "";
     render();
@@ -203,11 +212,11 @@ function card(id) {
     if (!live) return toast("This item was deleted on another device.", true);
 
     // Only what changed on this card, so a sync that arrived meanwhile isn't undone.
-    const now = { urgency: manual.urgency, want_now: want.checked, any_store: anyStore(), notes: note.value.trim() };
-    const was = { urgency: item.urgency, want_now: !!item.want_now, any_store: !!item.any_store, notes: item.notes || "" };
+    const now = { urgency: manual.urgency, want_now: want.checked, trip_store: tripOf(), notes: note.value.trim() };
+    const was = { urgency: item.urgency, want_now: !!item.want_now, trip_store: item.trip_store ?? null, notes: item.notes || "" };
     const fields = Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== was[k]));
     const doneBefore = doneCount();
-    const facts = { prices: 0, ratings: 0, costs: 0, notes: fields.notes ? 1 : 0 }; // only what's new, not what's cleared
+    const facts = { prices: 0, ratings: 0, costs: 0, trips: fields.trip_store ? 1 : 0, notes: fields.notes ? 1 : 0 }; // only what's new, not what's cleared
     if (Object.keys(fields).length) patch(live, fields);
     for (const s of stores) {
       const link = {};
@@ -236,10 +245,10 @@ function card(id) {
   }
 
   const want = h("input", { type: "checkbox", checked: !!item.want_now });
-  const any = h("input", { type: "checkbox", onChange: () => { manual.any = any.checked; } });
+  const trip = h("select", { id: "trip", onChange: () => { manual.trip = trip.value || null; render(); } });
   const note = h("textarea", {
     id: "note", rows: 3, value: item.notes,
-    placeholder: stores.length > 1 ? `${stores[1].name} is good but pricey. ${stores[0].name} is manageable. Not worth a special trip.` : "",
+    placeholder: stores.length > 1 ? `${stores[1].name} is pricey but worth a special trip. ${stores[0].name} is manageable.` : "",
     onInput: () => { clearTimeout(noteTimer); noteTimer = setTimeout(readNote, 300); },
   });
   const readout = h("p", { id: "readout", class: "muted", "aria-live": "polite" });
@@ -261,7 +270,7 @@ function card(id) {
     rowList,
     h("div", { class: "pair" },
       h("div", {}, h("div", { class: "q", id: "q-urgency" }, "Urgency"), urgency),
-      h("label", { class: "check trip" }, any, " Not worth a special trip")),
+      h("div", {}, h("label", { class: "q", for: "trip" }, "Special trip"), trip)),
     h("footer", {},
       h("button", { type: "button", class: "link", disabled: !trail.length, onClick: () => goToCard(trail.pop()) }, "← Back"),
       h("a", { href: `#/item/${encodeURIComponent(id)}` }, "Details"),

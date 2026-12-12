@@ -30,6 +30,7 @@ export function sampleData() {
       setLink(item, id, { score, cost });
     }
   });
+  data.items.sample0.trip_store = "farm";
   setLink(data.items.sample2, "warehouse", { carries: true, cost: 1, cost_guess: true });
   setLink(data.items.sample5, "hall", { carries: true, cost: 3, cost_guess: true });
   return data;

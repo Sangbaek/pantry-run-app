@@ -19,8 +19,8 @@ const B = { id: "b", name: "Farm Stand", kind: "in_person", aliases: "farm" };
 const C = { id: "c", name: "Shop!", kind: "online", free_delivery_min: 35 };
 const item = (name, more = {}) => ({ name, urgency: 1, want_now: true, links: {}, prices: {}, ...more });
 
-for (const [text, scores, costs, any, guesses = {}] of [
-  ["Hmm... farm one is good, but corner is manageable. not worth bringing me to farm just for this", { b: 4, a: 3 }, {}, true],
+for (const [text, scores, costs, trip, guesses = {}] of [
+  ["Hmm... farm one is good, but corner is manageable. not worth bringing me to farm just for this", { b: 4, a: 3 }, {}, ""],
   ["Farm Stand is good but pricey. CS is manageable.", { b: 4, a: 3 }, { b: 3 }, null],
   ["Corner and farm are good", { a: 4, b: 4 }, {}, null],
   ["Farm is the best, Shop! seems expensive", { b: 5 }, { c: 3 }, null],
@@ -29,9 +29,12 @@ for (const [text, scores, costs, any, guesses = {}] of [
   ["cheaper at farm than corner", {}, { b: 1 }, null],
   ["Farm has great prices but the quality is bad", { b: 2 }, { b: 1 }, null],
   ["corner is not cheap", {}, { a: 3 }, null],
-  ["Avoid corner. I wouldn't make a special trip", { a: 1 }, {}, true],
+  ["Avoid corner. I wouldn't make a special trip", { a: 1 }, {}, ""],
   ["not worth buying at corner", { a: 1 }, {}, null],
-  ["farm is worth the trip", { b: 5 }, {}, false],
+  ["farm is worth the trip", { b: 5 }, {}, "b"],
+  ["Farm is pricey but worth a special trip. Corner is manageable", { b: 5, a: 3 }, { b: 3 }, "b"],
+  ["Worth a special trip to farm", { b: 5 }, {}, "b"],
+  ["corner and farm are worth the trip", { a: 5, b: 5 }, {}, null],
   ["corner is probably cheap, farm is expensive", {}, { a: 1, b: 3 }, null, { a: true }],
   ["I guess farm is pricey", {}, { b: 3 }, null, { b: true }],
   ["Farm is good but expensive, I guess", { b: 4 }, { b: 3 }, null, { b: true }],
@@ -40,7 +43,7 @@ for (const [text, scores, costs, any, guesses = {}] of [
   ["farm is probably good", { b: 4 }, {}, null],
   ["need two cans for the stew", {}, {}, null],
   ["", {}, {}, null],
-]) test(`note: ${text || "(empty)"}`, () => same(parseNote(text, [A, B, C]), { scores, costs, guesses, any_store: any }));
+]) test(`note: ${text || "(empty)"}`, () => same(parseNote(text, [A, B, C]), { scores, costs, guesses, trip }));
 
 test("units convert within a family only", () => {
   same(rateLabel({ price: 4, size: 24, unit: "oz" }), "$2.67/lb");
@@ -55,8 +58,10 @@ test("plan: cheaper elsewhere, across units", () => {
   addPrice(it, "a", { price: 10, size: 5, unit: "lb" });
   addPrice(it, "b", { price: 2.2046226, size: 1, unit: "kg" });
   same(skips(it), { a: "50% cheaper at Farm Stand" });
-  it.any_store = true;
-  same(skips(it), {});
+  it.trip_store = "a"; // worth it even though it costs more
+  same(skips(it), { b: "Worth a special trip to Corner Store" });
+  setLink(it, "a", { carries: false }); // not sold there after all
+  same([it.trip_store, skips(it)], [undefined, {}]);
 });
 test("plan: packages use the impression instead", () => {
   const it = item("Onions");
@@ -84,14 +89,16 @@ test("plan: a guess never skips a store, but is worth checking", () => {
   setLink(it, "b", { cost: null });
   same(it.links.b, { carries: true });
 });
-test("plan: quality ranks stores unless it's not worth a trip", () => {
+test("plan: quality ranks stores unless one is worth a special trip", () => {
   const it = item("Tomatoes");
   setLink(it, "a", { carries: true, score: 3 });
   setLink(it, "b", { carries: true, score: 5 });
   const top = () => buildPlan([it], [A, B]).plans[0].store.id;
   same(top(), "b");
-  it.any_store = true;
+  it.trip_store = "a";
   same(top(), "a");
+  it.trip_store = "gone"; // a hidden or deleted store changes nothing
+  same([top(), skips(it)], ["b", {}]);
   setLink(it, "a", { score: 1, note: "mushy" });
   same(skips(it), { a: "mushy" });
 });

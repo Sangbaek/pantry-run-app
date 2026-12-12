@@ -234,7 +234,7 @@ export function planPage() {
     p.deliveryGap === null ? null : h("p", {}, p.deliveryGap > 0 ? `$${p.deliveryGap.toFixed(2)} short of free delivery` : "Free delivery"),
     p.urgentMissed.length ? h("p", { class: "warn" }, `Urgent, but not here: ${p.urgentMissed.map((it) => it.name).join(", ")}`) : null,
     h("ul", {}, p.buy.map((b) => h("li", {}, h("span", {}, link(b.item), " ", h("small", { class: "muted" },
-      [b.price ? priceLabel(b.price) : b.cost ? costText(b.cost, b.guess) : "", b.score ? `${b.score}★` : ""].filter(Boolean).join(" · "))),
+      [b.price ? priceLabel(b.price) : b.cost ? costText(b.cost, b.guess) : "", b.score ? `${b.score}★` : "", b.trip ? "special trip" : ""].filter(Boolean).join(" · "))),
     h("button", { type: "button", class: "link", "aria-label": `Bought ${b.item.name}`, onClick: () => {
       patch(b.item, { want_now: false });
       save();
@@ -254,7 +254,7 @@ export function planPage() {
     h("p", { class: "muted" }, `${list.length} on your list. Stores are ranked by how much you'd buy there, weighted by urgency and quality, then by cost.`),
     h("div", { class: "cards" }, plans.map(storeCard)),
     h("section", { class: "card" }, h("h2", {}, "Where to get each item"), h("ul", {}, list.map((it) => h("li", {}, h("span", {}, link(it), h("span", { class: "muted" },
-      ` — ${carriersOf.get(it).map((s) => s.name).join(", ") || "no store recorded"}`)))))));
+      ` — ${carriersOf.get(it).map((s) => (s.id === it.trip_store ? `${s.name} (special trip)` : s.name)).join(", ") || "no store recorded"}`)))))));
 }
 
 // ---------- Stores ----------

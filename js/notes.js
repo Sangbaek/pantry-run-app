@@ -1,9 +1,8 @@
 // Turn a casual note into per-store quality scores and cost impressions.
 // Plain English-only rules: no model, no network.
 //
-//   "Farm Stand is good but pricey. Corner Store is manageable.
-//    Not worth going to Farm Stand just for this."
-//   -> Farm Stand: quality 4, expensive; Corner Store: quality 3; not worth a special trip
+//   "Farm Stand is pricey but worth a special trip. Corner Store is manageable."
+//   -> Farm Stand: quality 5, expensive, special trip; Corner Store: quality 3
 //
 // Nicknames come from each store's own "aliases" field, so no real store names live here.
 
@@ -25,6 +24,7 @@ const NEGATED = { scores: { 5: 3, 4: 2, 3: 2, 2: 3, 1: 3 }, costs: { 1: 3, 2: 3,
 const NEGATION = /(?:\bnot|n't|\bnever|\bno)(?: \w+){0,2} $/;
 const TRIP = /(?:\bnot|n't|\bno)\b[^.;!?\n]*?(?:\b(?:special|separate|extra|another) trip\b|\bworth (?:a|the) (?:trip|drive)\b|\b(?:just|only) for (?:this|that|it|these|them)\b)[^.;!?\n,]*/g;
 const WORTH_TRIP = /\bworth (?:a|the) (?:special |separate )?(?:trip|drive)\b/g;
+const TRIP_MARK = "§"; // stands in for "worth a trip" until its store is known
 const CLAUSE = /[,;!?\n]|\.(?!\d)|\b(?:but|though|although|while|whereas|however|and)\b/;
 
 const tidy = (text) => String(text || "").toLowerCase().replace(/’/g, "'").replace(/[ \t]+/g, " ");
@@ -57,23 +57,22 @@ function opinionsIn(clause) {
   return found;
 }
 
-/** -> {scores: {storeId: 1-5}, costs: {storeId: 1-3}, guesses: {storeId: true}, any_store: true | false | null}
- *  guesses marks the costs that are only a guess. */
+/** -> {scores: {storeId: 1-5}, costs: {storeId: 1-3}, guesses: {storeId: true}, trip: storeId | "" | null}
+ *  guesses marks the costs that are only a guess. trip is the store worth a special trip,
+ *  "" when the note says it isn't worth one, or null when it doesn't say. */
 export function parseNote(text, stores) {
   text = tidy(text);
-  let any_store = null;
+  let trip = null;
   const withoutTrip = text.replace(TRIP, "."); // the store named in it isn't being rated
   if (withoutTrip !== text) {
-    any_store = true;
+    trip = "";
     text = withoutTrip;
   } else {
-    const praised = text.replace(WORTH_TRIP, "great");
-    if (praised !== text) any_store = false;
-    text = praised;
+    text = text.replace(WORTH_TRIP, `great ${TRIP_MARK}`);
   }
 
   const idOf = storeNames(stores);
-  if (!idOf.size) return { scores: {}, costs: {}, guesses: {}, any_store };
+  if (!idOf.size) return { scores: {}, costs: {}, guesses: {}, trip };
   const names = [...idOf.keys()].sort((a, b) => b.length - a.length).map(escapeRe).join("|");
   // Not \b at the ends: a name can end in punctuation.
   const storeRe = new RegExp(`(?<!\\w)(${names})(?:'s)?(?!\\w)`, "g");
@@ -106,6 +105,7 @@ export function parseNote(text, stores) {
     } else if (opinions.length) {
       waiting = false;
     }
+    if (clause.includes(TRIP_MARK) && current.length === 1) trip = current[0]; // one store only, or it's unclear
     for (const id of current) {
       for (const [kind, score] of opinions) {
         (found[kind][id] ??= []).push(score);
@@ -115,5 +115,5 @@ export function parseNote(text, stores) {
   }
   const average = (byStore) => Object.fromEntries(Object.entries(byStore).map(
     ([id, v]) => [id, Math.floor(v.reduce((a, b) => a + b, 0) / v.length + 0.5)]));
-  return { scores: average(found.scores), costs: average(found.costs), guesses, any_store };
+  return { scores: average(found.scores), costs: average(found.costs), guesses, trip };
 }
