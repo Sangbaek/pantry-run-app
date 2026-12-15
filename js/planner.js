@@ -2,7 +2,7 @@
 //
 // Each store's share of the list is split into:
 //   buy      carried here, and nothing meaningfully cheaper elsewhere
-//   skip     scored 1 (avoid), worth a special trip to another store, at least `threshold` cheaper elsewhere, or (when the
+//   skip     scored 1 (avoid), worth a special trip somewhere else, at least `threshold` cheaper elsewhere, or (when the
 //            prices can't be compared) it only seems expensive here
 //   missing  not sold here
 //   unknown  not recorded yet
@@ -17,6 +17,9 @@ import { latestPrice } from "./model.js";
 import { rate } from "./units.js";
 
 const NEUTRAL = 3;
+
+/** A special trip to somewhere that isn't one of your stores, as a pretend store; else undefined. */
+const placeOf = (item) => (item.trip_place && !item.trip_store ? { name: item.trip_place } : undefined);
 
 const points = (item, score) => (item.urgency + 1) * (score || NEUTRAL);
 
@@ -58,7 +61,7 @@ export function buildPlan(items, stores, threshold = 0.15) {
     const p = { store, buy: [], skip: [], missing: [], unknown: [] };
     for (const item of list) {
       const link = item.links[store.id];
-      const trip = carriersOf.get(item).find((s) => s.id === item.trip_store);
+      const trip = carriersOf.get(item).find((s) => s.id === item.trip_store) ?? placeOf(item);
       if (link?.carries === false) p.missing.push(item);
       else if (!link?.carries) p.unknown.push(item);
       else if (link.score === 1) p.skip.push({ item, reason: link.note || "You scored it 1 (avoid)" });
@@ -81,5 +84,6 @@ export function buildPlan(items, stores, threshold = 0.15) {
     return p;
   });
   plans.sort((a, b) => b.points - a.points || a.unpriced - b.unpriced || a.total - b.total);
-  return { list, plans, carriersOf };
+  const elsewhere = list.filter(placeOf);
+  return { list, plans, carriersOf, elsewhere };
 }

@@ -73,6 +73,7 @@ export function tablePage() {
         type: "checkbox", checked: !!item.want_now, "aria-label": `${item.name}: on my list`,
         onChange: (e) => { patch(state.data.items[id], { want_now: e.target.checked }); save(); count(); },
       })),
+      h("td", { class: "place" }, item.trip_store ? state.data.stores[item.trip_store]?.name ?? "" : item.trip_place ?? ""),
       stores.map((s) => {
         const price = latestPrice(item, s.id);
         const mark = h("span", {});
@@ -114,9 +115,9 @@ export function tablePage() {
     h("div", { class: "toolbar" }, search, h("label", { class: "check" }, onlyList, " On my list only")),
     h("p", { class: "muted" }, "Tap a cell to change it: · unknown → ✓ sold here → ⛔ sold, but avoid → ✗ not sold here."),
     h("div", { class: "table-wrap" }, h("table", { class: "grid" },
-      h("thead", {}, h("tr", {}, h("th", { class: "sticky" }, "Item"), h("th", {}, "List"), stores.map((s) => h("th", {}, s.name)))),
+      h("thead", {}, h("tr", {}, h("th", { class: "sticky" }, "Item"), h("th", {}, "List"), h("th", { class: "place" }, "Special trip"), stores.map((s) => h("th", {}, s.name)))),
       h("tbody", {}, rows.map((r) => r.tr)),
-      h("tfoot", {}, h("tr", {}, h("td", { class: "sticky" }, "List items sold here"), listCount, counts)))));
+      h("tfoot", {}, h("tr", {}, h("td", { class: "sticky" }, "List items sold here"), listCount, h("td", {}), counts)))));
 }
 
 // ---------- Item details ----------
@@ -217,7 +218,7 @@ let threshold = 15;
 
 export function planPage() {
   const idOf = new Map(itemEntries().map(([id, it]) => [it, id]));
-  const { list, plans, carriersOf } = buildPlan([...idOf.keys()], storeList(), threshold / 100);
+  const { list, plans, carriersOf, elsewhere } = buildPlan([...idOf.keys()], storeList(), threshold / 100);
   const link = (item) => cardLink(idOf.get(item), item.name);
   if (!list.length) return h("p", { class: "card" }, "Your list is empty. Tick “On my list” on an ", h("a", { href: "#/" }, "item card"), ".");
 
@@ -252,9 +253,11 @@ export function planPage() {
       onChange: (e) => { if (valid(e.target) && e.target.value !== "") { threshold = Number(e.target.value); redraw(); } },
     }), "% cheaper elsewhere")),
     h("p", { class: "muted" }, `${list.length} on your list. Stores are ranked by how much you'd buy there, weighted by urgency and quality, then by cost.`),
+    elsewhere.length ? h("section", { class: "card" }, h("h2", {}, "Special trips"),
+      h("ul", {}, elsewhere.map((it) => h("li", {}, h("span", {}, link(it), h("span", { class: "muted" }, ` — ${it.trip_place}`)))))) : null,
     h("div", { class: "cards" }, plans.map(storeCard)),
     h("section", { class: "card" }, h("h2", {}, "Where to get each item"), h("ul", {}, list.map((it) => h("li", {}, h("span", {}, link(it), h("span", { class: "muted" },
-      ` — ${carriersOf.get(it).map((s) => (s.id === it.trip_store ? `${s.name} (special trip)` : s.name)).join(", ") || "no store recorded"}`)))))));
+      ` — ${carriersOf.get(it).map((s) => (s.id === it.trip_store ? `${s.name} (special trip)` : s.name)).join(", ") || "no store recorded"}${it.trip_place && !it.trip_store ? `; special trip to ${it.trip_place}` : ""}`)))))));
 }
 
 // ---------- Stores ----------

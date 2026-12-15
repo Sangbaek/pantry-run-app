@@ -2,14 +2,15 @@
 //
 // { version: 1,
 //   stores: { id: { name, aliases, kind, free_delivery_min, sort_order, active, notes, updated_at } },
-//   items:  { id: { name, category, urgency, want_now, trip_store, default_unit, shelf_life_days, notes,
+//   items:  { id: { name, category, urgency, want_now, trip_store, trip_place, default_unit, shelf_life_days, notes,
 //                   links:  { storeId: { carries, score, cost, cost_guess, note } },
 //                   prices: { id: { store, price, size, unit, on_sale, date, at, source, note } },
 //                   updated_at } } }
 //
 // cost is how the price seems (1 cheap, 2 fair, 3 expensive); cost_guess is true when
 // that is only a guess, not something seen in the store.
-// trip_store is the one store worth a special trip for this item, if any.
+// trip_store is the one store worth a special trip for this item, if any; trip_place is
+// instead a place that isn't one of your stores, such as a bakery for just this one thing.
 // Blank values are left out rather than stored as null.
 
 export const emptyData = () => ({ version: 1, stores: {}, items: {} });

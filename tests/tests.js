@@ -99,6 +99,10 @@ test("plan: quality ranks stores unless one is worth a special trip", () => {
   same(top(), "a");
   it.trip_store = "gone"; // a hidden or deleted store changes nothing
   same([top(), skips(it)], ["b", {}]);
+  delete it.trip_store;
+  it.trip_place = "Bakery"; // somewhere that isn't one of your stores
+  same([skips(it), buildPlan([it], [A, B]).elsewhere.length], [{ a: "Worth a special trip to Bakery", b: "Worth a special trip to Bakery" }, 1]);
+  delete it.trip_place;
   setLink(it, "a", { score: 1, note: "mushy" });
   same(skips(it), { a: "mushy" });
 });

@@ -95,7 +95,10 @@ form.inline { margin: 1rem 0 0; }
 .rate:empty { display: none; }
 .pair { display: flex; flex-wrap: wrap; gap: 0 2rem; }
 #trip { min-width: 9rem; max-width: 100%; }
-.item-card footer { display: flex; align-items: center; gap: 1rem; margin-top: 1.5rem; }
+.trip { display: flex; flex-wrap: wrap; gap: .5rem; align-content: start; }
+.trip .q { width: 100%; margin-bottom: 0; }
+#trip-place { flex: 1; min-width: 10rem; }
+.item-card .actions { display: flex; align-items: center; gap: 1rem; margin: -.3rem 0 1rem; padding-bottom: .8rem; border-bottom: 1px solid var(--line); }
 .skip { margin-left: auto; }
 
 /* New card */
@@ -122,6 +125,7 @@ table { border-collapse: collapse; }
 .grid { background: var(--card); border: 1px solid var(--line); font-size: .92rem; }
 .grid th, .grid td { border-bottom: 1px solid var(--line); padding: .2rem .35rem; }
 .grid th { font-size: .82rem; vertical-align: bottom; min-width: 4.6rem; }
+.grid .place { font-size: .85rem; text-align: left; min-width: 7rem; }
 .grid .sticky { position: sticky; left: 0; background: var(--card); text-align: left; min-width: 10rem; }
 .grid tfoot td { font-weight: 600; }
 .cell { width: 100%; background: none; font-weight: 400; color: var(--muted); padding: .2rem; line-height: 1.2; }

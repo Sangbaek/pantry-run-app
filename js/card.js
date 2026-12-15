@@ -11,6 +11,7 @@ export const SCORE_WORDS = { 1: "avoid", 2: "meh", 3: "manageable", 4: "good", 5
 /** "seems cheap", or "probably cheap" for a guess. */
 export const costText = (cost, guess) => `${guess ? "probably" : "seems"} ${COST_WORDS[cost]}`;
 const URGENCY = ["None", "Low", "Soon", "Now"];
+const PLACE = "place"; // "Another place…" in the special trip list
 
 const isDone = (item) => Object.keys(item.prices).length > 0 ||
   Object.values(item.links).some((l) => l.score || l.cost);
@@ -91,10 +92,13 @@ function card(id) {
     ?? (read.costs[sid] ? !!read.guesses[sid] : !!item.links[sid]?.cost_guess));
   const isSelected = (sid) => manual.open.has(sid) || scoreOf(sid) !== null || costOf(sid) !== null;
   /** The store worth a special trip, or null. Taking a store off the card takes this away too. */
+  const choice = () => (manual.trip !== undefined ? manual.trip : read.trip ?? item.trip_store ?? (item.trip_place ? PLACE : null));
   const tripOf = () => {
-    const sid = manual.trip !== undefined ? manual.trip : read.trip ?? item.trip_store;
-    return sid && isSelected(sid) ? sid : null;
+    const sid = choice();
+    return sid && sid !== PLACE && isSelected(sid) ? sid : null;
   };
+  /** A place that isn't one of your stores, such as a bakery you only go to for one thing. */
+  const placeOf = () => (choice() === PLACE ? place.value.trim() || null : null);
 
   const button = (text, act, label) => {
     const props = { type: "button", "aria-pressed": false, onClick: () => { act(); render(); } };
@@ -181,9 +185,9 @@ function card(id) {
       r.word.textContent = SCORE_WORDS[scoreOf(s.id)] || "";
       r.rate.textContent = describePrice(r, open);
     }
-    trip.replaceChildren(...options([["", "None"], ...open.map((s) => [s.id, s.name])]));
-    trip.value = tripOf() ?? "";
-    trip.disabled = !open.length;
+    trip.replaceChildren(...options([["", "None"], ...open.map((s) => [s.id, s.name]), [PLACE, "Another place…"]]));
+    trip.value = choice() === PLACE ? PLACE : tripOf() ?? "";
+    place.hidden = trip.value !== PLACE;
   }
 
   function readNote() {
@@ -212,11 +216,11 @@ function card(id) {
     if (!live) return toast("This item was deleted on another device.", true);
 
     // Only what changed on this card, so a sync that arrived meanwhile isn't undone.
-    const now = { urgency: manual.urgency, want_now: want.checked, trip_store: tripOf(), notes: note.value.trim() };
-    const was = { urgency: item.urgency, want_now: !!item.want_now, trip_store: item.trip_store ?? null, notes: item.notes || "" };
+    const now = { urgency: manual.urgency, want_now: want.checked, trip_store: tripOf(), trip_place: placeOf(), notes: note.value.trim() };
+    const was = { urgency: item.urgency, want_now: !!item.want_now, trip_store: item.trip_store ?? null, trip_place: item.trip_place ?? null, notes: item.notes || "" };
     const fields = Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== was[k]));
     const doneBefore = doneCount();
-    const facts = { prices: 0, ratings: 0, costs: 0, trips: fields.trip_store ? 1 : 0, notes: fields.notes ? 1 : 0 }; // only what's new, not what's cleared
+    const facts = { prices: 0, ratings: 0, costs: 0, trips: fields.trip_store || fields.trip_place ? 1 : 0, notes: fields.notes ? 1 : 0 }; // only what's new, not what's cleared
     if (Object.keys(fields).length) patch(live, fields);
     for (const s of stores) {
       const link = {};
@@ -245,7 +249,12 @@ function card(id) {
   }
 
   const want = h("input", { type: "checkbox", checked: !!item.want_now });
-  const trip = h("select", { id: "trip", onChange: () => { manual.trip = trip.value || null; render(); } });
+  const trip = h("select", { id: "trip", onChange: () => {
+    manual.trip = trip.value || null;
+    render();
+    if (trip.value === PLACE) place.focus();
+  } });
+  const place = h("input", { id: "trip-place", value: item.trip_place, placeholder: "Name of the place", autocomplete: "off", "aria-label": "Special trip: name of the place" });
   const note = h("textarea", {
     id: "note", rows: 3, value: item.notes,
     placeholder: stores.length > 1 ? `${stores[1].name} is pricey but worth a special trip. ${stores[0].name} is manageable.` : "",
@@ -259,7 +268,13 @@ function card(id) {
   const rowList = h("div", {}, Object.values(rows).map((r) => r.el));
   render();
 
+  // At the top, so a long list of stores never means scrolling to save.
   return h("form", { class: "card item-card", novalidate: true, onSubmit: submit },
+    h("div", { class: "actions" },
+      h("button", { type: "button", class: "link", disabled: !trail.length, onClick: () => goToCard(trail.pop()) }, "← Back"),
+      h("a", { href: `#/item/${encodeURIComponent(id)}` }, "Details"),
+      h("button", { type: "button", class: "link skip", onClick: () => leave(nextId(id)) }, "Skip"),
+      h("button", {}, "Save & next")),
     h("header", {},
       h("div", {}, h("h1", {}, item.name), h("small", { class: "muted" }, item.category)),
       h("label", { class: "check" }, want, " On my list")),
@@ -270,10 +285,5 @@ function card(id) {
     rowList,
     h("div", { class: "pair" },
       h("div", {}, h("div", { class: "q", id: "q-urgency" }, "Urgency"), urgency),
-      h("div", {}, h("label", { class: "q", for: "trip" }, "Special trip"), trip)),
-    h("footer", {},
-      h("button", { type: "button", class: "link", disabled: !trail.length, onClick: () => goToCard(trail.pop()) }, "← Back"),
-      h("a", { href: `#/item/${encodeURIComponent(id)}` }, "Details"),
-      h("button", { type: "button", class: "link skip", onClick: () => leave(nextId(id)) }, "Skip"),
-      h("button", {}, "Save & next")));
+      h("div", { class: "trip" }, h("label", { class: "q", for: "trip" }, "Special trip"), trip, place)));
 }
